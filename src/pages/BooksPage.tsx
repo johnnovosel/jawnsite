@@ -3,6 +3,7 @@ import BookTable from '../components/BookTable'
 import BookDetail from '../components/BookDetail'
 import SearchBar from '../components/SearchBar'
 import BookForm from '../components/AddBookForm'
+import PasscodeDialog from '../components/PasscodeDialog'
 import { useBooks, type SyncStatus } from '../hooks/useBooks'
 import styles from '../components/book.module.css'
 import type { ReadFilter, SortField, SortOrder, StatusFilter } from '../types/book'
@@ -28,11 +29,13 @@ const syncLabels: Record<SyncStatus, string> = {
   loading: 'Syncing…',
   saving: 'Saving…',
   synced: 'Saved on all devices',
-  offline: 'Saved on this device only',
+  offline: 'Can’t reach the server',
+  error: 'Last change not saved',
 }
 
 export default function BooksPage() {
-  const { books, addBook, updateBook, removeBook, isDuplicate, status } = useBooks()
+  const { books, addBook, updateBook, removeBook, isDuplicate, status, passcodeRequest } =
+    useBooks()
   const [searchTerm, setSearchTerm] = useState('')
   const [sortField, setSortField] = useState<SortField>('author')
   const [sortOrder, setSortOrder] = useState<SortOrder>('asc')
@@ -132,6 +135,8 @@ export default function BooksPage() {
           }}
         />
       )}
+
+      <PasscodeDialog request={passcodeRequest} />
 
       <BookForm
         open={formOpen}

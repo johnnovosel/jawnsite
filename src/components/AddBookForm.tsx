@@ -3,7 +3,7 @@ import Rating from './Rating'
 import styles from './book.module.css'
 import type { Book } from '../types/book'
 
-export type BookFields = Omit<Book, 'id' | 'isCustom'>
+export type BookFields = Omit<Book, 'id'>
 
 interface BookFormProps {
   open: boolean

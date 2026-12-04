@@ -9,5 +9,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    proxy: {
+      '/api': { target: 'https://api.johndnovosel.com', changeOrigin: true },
+    },
   },
 })

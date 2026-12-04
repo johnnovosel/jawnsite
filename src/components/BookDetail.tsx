@@ -10,7 +10,7 @@ interface BookDetailProps {
   onSelect: (id: number) => void
   onEdit: () => void
   onDelete: () => void
-  onUpdate: (id: number, patch: Partial<Omit<Book, 'id'>>) => void
+  onUpdate: (id: number, patch: Partial<Omit<Book, 'id'>>, background?: boolean) => void
 }
 
 // Books we've already looked up this session (found or not), so we only ask once.
@@ -75,7 +75,7 @@ export default function BookDetail({
         const patch: Partial<Book> = {}
         if (!coverUrl && found.coverUrl) patch.coverUrl = found.coverUrl
         if (!description && found.description) patch.description = found.description
-        if (Object.keys(patch).length) onUpdate(id, patch)
+        if (Object.keys(patch).length) onUpdate(id, patch, true)
       })
       .catch(() => {})
       .finally(() => setLoading(false))

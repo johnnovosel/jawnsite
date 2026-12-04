@@ -1,160 +1,134 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import booksData from '../data/all-books.json'
-import type { Book, UserData } from '../types/book'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { PasscodeRequest } from '../components/PasscodeDialog'
+import type { Book } from '../types/book'
 
-const LEGACY_KEY = 'jawnsite:added-books'
-const CACHE_KEY = 'jawnsite:userdata'
+const CACHE_KEY = 'jawnsite:books'
 const PASS_KEY = 'jawnsite:passcode'
 const API = '/api/books'
-const baseBooks = booksData as Book[]
-const emptyData: UserData = { added: [], overrides: {}, deleted: [] }
 
-export type SyncStatus = 'loading' | 'synced' | 'saving' | 'offline'
+export type SyncStatus = 'loading' | 'synced' | 'saving' | 'offline' | 'error'
 
-function isBook(value: unknown): value is Book {
-  if (typeof value !== 'object' || value === null) return false
-  const b = value as Record<string, unknown>
-  return (
-    typeof b.id === 'number' &&
-    typeof b.title === 'string' &&
-    typeof b.author === 'string' &&
-    typeof b.isLoaned === 'boolean'
-  )
-}
+type BookPatch = Partial<Omit<Book, 'id'>>
 
-function parseData(raw: unknown): UserData | null {
-  if (typeof raw !== 'object' || raw === null) return null
-  const d = raw as Partial<UserData>
-  if (!Array.isArray(d.added) || !Array.isArray(d.deleted)) return null
-  return {
-    added: d.added.filter(isBook),
-    overrides: typeof d.overrides === 'object' && d.overrides ? d.overrides : {},
-    deleted: d.deleted.filter((n): n is number => typeof n === 'number'),
-  }
-}
-
-function loadCached(): UserData {
+function loadCached(): Book[] {
   try {
-    const raw = localStorage.getItem(CACHE_KEY)
-    if (raw) {
-      const parsed = parseData(JSON.parse(raw))
-      if (parsed) return parsed
-    }
-    // Migrate books added before sync existed.
-    const legacy = localStorage.getItem(LEGACY_KEY)
-    if (legacy) {
-      const parsed: unknown = JSON.parse(legacy)
-      if (Array.isArray(parsed)) return { ...emptyData, added: parsed.filter(isBook) }
-    }
+    const parsed: unknown = JSON.parse(localStorage.getItem(CACHE_KEY) ?? '[]')
+    return Array.isArray(parsed) ? (parsed as Book[]) : []
   } catch {
-    // ignore corrupt storage
-  }
-  return emptyData
-}
-
-function cache(data: UserData) {
-  try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(data))
-  } catch {
-    // Storage unavailable or full — the server copy is still the source of truth.
+    return []
   }
 }
 
-const isEmpty = (d: UserData) =>
-  d.added.length === 0 && d.deleted.length === 0 && Object.keys(d.overrides).length === 0
+// The database returns null for empty fields; the app uses undefined.
+const fromApi = (row: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(row).filter(([, v]) => v !== null)) as unknown as Book
+
+// JSON drops undefined, so send null to clear a field.
+const toApi = (fields: BookPatch) => JSON.stringify(fields, (_, v) => (v === undefined ? null : v))
+
+// Send a change, asking for the passcode if this device doesn't have a working one.
+async function send(
+  askPasscode: (error: string) => Promise<string | null>,
+  method: string,
+  path: string,
+  body?: string,
+): Promise<Response> {
+  const attempt = (pass: string) =>
+    fetch(API + path, {
+      method,
+      headers: { 'content-type': 'application/json', 'x-passcode': pass },
+      body,
+    })
+  const saved = localStorage.getItem(PASS_KEY)
+  let res = saved ? await attempt(saved) : null
+  let error = ''
+  while (!res || res.status === 401) {
+    localStorage.removeItem(PASS_KEY)
+    const pass = await askPasscode(error)
+    if (!pass) throw new Error('No passcode entered.')
+    res = await attempt(pass)
+    if (res.ok) localStorage.setItem(PASS_KEY, pass)
+    error = 'Wrong passcode, try again.'
+  }
+  if (!res.ok) throw new Error(`The server returned an error (${res.status}).`)
+  return res
+}
 
 const normalize = (s: string) => s.trim().toLowerCase()
 
 export function useBooks() {
-  const [data, setData] = useState<UserData>(loadCached)
+  const [books, setBooks] = useState<Book[]>(loadCached)
   const [status, setStatus] = useState<SyncStatus>('loading')
-  const dirty = useRef(false)
-  const latest = useRef(data)
-  const timer = useRef<number | undefined>(undefined)
+  const queue = useRef(Promise.resolve())
+  const pending = useRef(0)
+  const changes = useRef(0)
+  const [passcodeRequest, setPasscodeRequest] = useState<PasscodeRequest | null>(null)
 
-  const push = useCallback(async () => {
-    const send = (pass: string) =>
-      fetch(API, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json', 'x-passcode': pass },
-        body: JSON.stringify(latest.current),
-      })
+  const askPasscode = useCallback(
+    (error: string) =>
+      new Promise<string | null>((resolve) => {
+        setPasscodeRequest({
+          error,
+          resolve: (passcode) => {
+            setPasscodeRequest(null)
+            resolve(passcode)
+          },
+        })
+      }),
+    [],
+  )
+
+  useEffect(() => {
     try {
-      let pass = localStorage.getItem(PASS_KEY) ?? ''
-      let res = pass ? await send(pass) : null
-      if (!res || res.status === 401) {
-        pass = window.prompt('Enter your passcode to save changes across devices:') ?? ''
-        if (!pass) {
-          setStatus('offline')
-          return
-        }
-        res = await send(pass)
-        if (res.status === 401) {
-          localStorage.removeItem(PASS_KEY)
-          setStatus('offline')
-          return
-        }
-        localStorage.setItem(PASS_KEY, pass)
-      }
+      localStorage.setItem(CACHE_KEY, JSON.stringify(books))
+    } catch {
+      // Storage unavailable or full — the database is still the source of truth.
+    }
+  }, [books])
+
+  const load = useCallback(async () => {
+    const startedAt = changes.current
+    try {
+      const res = await fetch(API, { cache: 'no-store' })
       if (!res.ok) throw new Error(String(res.status))
-      dirty.current = false
+      const rows = (await res.json()) as Record<string, unknown>[]
+      // Don't overwrite a change made while this request was in flight.
+      if (pending.current || changes.current !== startedAt) return
+      setBooks(rows.map(fromApi))
       setStatus('synced')
     } catch {
       setStatus('offline')
     }
   }, [])
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(API, { cache: 'no-store' })
-      if (!res.ok) throw new Error(String(res.status))
-      const remote = parseData(await res.json())
-      if (dirty.current) return
-      if (remote) {
-        latest.current = remote
-        setData(remote)
-        cache(remote)
-      } else if (!isEmpty(latest.current)) {
-        // First run with sync: upload what this browser already had.
-        await push()
-        return
-      }
-      setStatus('synced')
-    } catch {
-      setStatus('offline')
-    }
-  }, [push])
-
   useEffect(() => {
     void load()
-    const onFocus = () => {
-      if (!dirty.current) void load()
-    }
+    const onFocus = () => void load()
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
   }, [load])
 
-  const update = useCallback(
-    (fn: (d: UserData) => UserData) => {
-      const next = fn(latest.current)
-      latest.current = next
-      dirty.current = true
-      setData(next)
-      cache(next)
+  // Run writes one at a time. On failure, tell the user and reload what was really saved.
+  const save = useCallback(
+    (write: () => Promise<void>) => {
+      pending.current += 1
+      changes.current += 1
       setStatus('saving')
-      window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(() => void push(), 600)
+      queue.current = queue.current.then(async () => {
+        try {
+          await write()
+          pending.current -= 1
+          if (!pending.current) setStatus('synced')
+        } catch (err) {
+          pending.current -= 1
+          window.alert(`Your change was not saved. ${err instanceof Error ? err.message : ''}`)
+          await load()
+          setStatus('error')
+        }
+      })
     },
-    [push],
+    [load],
   )
-
-  const books = useMemo(() => {
-    const gone = new Set(data.deleted)
-    const merged = baseBooks
-      .filter((b) => !gone.has(b.id))
-      .map((b) => ({ ...b, ...data.overrides[b.id] }))
-    return [...merged, ...data.added.map((b) => ({ ...b, isCustom: true }))]
-  }, [data])
 
   const isDuplicate = useCallback(
     (title: string, author: string, ignoreId?: number) =>
@@ -168,44 +142,37 @@ export function useBooks() {
   )
 
   const addBook = useCallback(
-    (fields: Omit<Book, 'id' | 'isCustom'>) => {
-      update((d) => {
-        const maxId = Math.max(0, ...baseBooks.map((b) => b.id), ...d.added.map((b) => b.id))
-        const book: Book = {
-          ...fields,
-          title: fields.title.trim(),
-          author: fields.author.trim(),
-          id: maxId + 1,
-          isCustom: true,
-        }
-        return { ...d, added: [...d.added, book] }
+    (fields: Omit<Book, 'id'>) => {
+      save(async () => {
+        const res = await send(askPasscode, 'POST', '', toApi(fields))
+        const { id } = (await res.json()) as { id: number }
+        setBooks((prev) => [...prev, { ...fields, id }])
       })
     },
-    [update],
+    [save, askPasscode],
   )
 
+  // `background` changes (automatic cover lookups) never prompt for the passcode.
   const updateBook = useCallback(
-    (id: number, patch: Partial<Omit<Book, 'id'>>) => {
-      update((d) => {
-        if (d.added.some((b) => b.id === id)) {
-          return { ...d, added: d.added.map((b) => (b.id === id ? { ...b, ...patch } : b)) }
-        }
-        return { ...d, overrides: { ...d.overrides, [id]: { ...d.overrides[id], ...patch } } }
+    (id: number, patch: BookPatch, background = false) => {
+      setBooks((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)))
+      if (background && !localStorage.getItem(PASS_KEY)) return
+      save(async () => {
+        await send(askPasscode, 'PATCH', `/${id}`, toApi(patch))
       })
     },
-    [update],
+    [save, askPasscode],
   )
 
   const removeBook = useCallback(
     (id: number) => {
-      update((d) =>
-        d.added.some((b) => b.id === id)
-          ? { ...d, added: d.added.filter((b) => b.id !== id) }
-          : { ...d, deleted: [...d.deleted, id] },
-      )
+      setBooks((prev) => prev.filter((b) => b.id !== id))
+      save(async () => {
+        await send(askPasscode, 'DELETE', `/${id}`)
+      })
     },
-    [update],
+    [save, askPasscode],
   )
 
-  return { books, addBook, updateBook, removeBook, isDuplicate, status }
+  return { books, addBook, updateBook, removeBook, isDuplicate, status, passcodeRequest }
 }
