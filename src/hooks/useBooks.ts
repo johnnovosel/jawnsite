@@ -62,6 +62,8 @@ export function useBooks() {
   const queue = useRef(Promise.resolve())
   const pending = useRef(0)
   const changes = useRef(0)
+  // Books whose background save failed; retrying would loop with the reload after each save.
+  const backgroundFailed = useRef(new Set<number>())
   const [passcodeRequest, setPasscodeRequest] = useState<PasscodeRequest | null>(null)
 
   const askPasscode = useCallback(
@@ -118,7 +120,8 @@ export function useBooks() {
         try {
           await write()
           pending.current -= 1
-          if (!pending.current) setStatus('synced')
+          // Reload even on success: an earlier change in the queue may have failed.
+          if (!pending.current) await load()
         } catch (err) {
           pending.current -= 1
           window.alert(`Your change was not saved. ${err instanceof Error ? err.message : ''}`)
@@ -152,13 +155,18 @@ export function useBooks() {
     [save, askPasscode],
   )
 
-  // `background` changes (automatic cover lookups) never prompt for the passcode.
+  // `background` changes (automatic cover lookups) never prompt or show an alert.
   const updateBook = useCallback(
     (id: number, patch: BookPatch, background = false) => {
       setBooks((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)))
-      if (background && !localStorage.getItem(PASS_KEY)) return
+      if (background && (!localStorage.getItem(PASS_KEY) || backgroundFailed.current.has(id))) return
       save(async () => {
-        await send(askPasscode, 'PATCH', `/${id}`, toApi(patch))
+        try {
+          await send(background ? async () => null : askPasscode, 'PATCH', `/${id}`, toApi(patch))
+        } catch (err) {
+          if (!background) throw err
+          backgroundFailed.current.add(id)
+        }
       })
     },
     [save, askPasscode],

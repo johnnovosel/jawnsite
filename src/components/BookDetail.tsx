@@ -13,8 +13,8 @@ interface BookDetailProps {
   onUpdate: (id: number, patch: Partial<Omit<Book, 'id'>>, background?: boolean) => void
 }
 
-// Books we've already looked up this session (found or not), so we only ask once.
-const lookedUp = new Set<number>()
+// Lookup results for this session (found or not), so we only ask once per book.
+const lookups = new Map<number, Promise<Partial<Book>>>()
 
 const surname = (author: string) => author.trim().split(/\s+/).pop() ?? author
 const palette = ['#7d8f6c', '#b79a6b', '#9c6f5a', '#6f8795', '#a58a6e', '#8a7a9b']
@@ -64,22 +64,30 @@ export default function BookDetail({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  // Fill in a missing cover/description from Open Library, once per book.
+  // Fill in a missing cover/description from Open Library.
+  // An empty-string cover means the user removed it, so leave that alone.
   const { id, title, author, coverUrl, description } = book
   useEffect(() => {
-    if ((coverUrl && description) || lookedUp.has(id)) return
-    lookedUp.add(id)
+    if (coverUrl !== undefined && description) return
+    let lookup = lookups.get(id)
+    if (!lookup) {
+      lookup = lookupOpenLibrary({ id, title, author } as Book).catch(() => ({}))
+      lookups.set(id, lookup)
+    }
+    let stale = false
     setLoading(true)
-    lookupOpenLibrary({ id, title, author } as Book)
-      .then((found) => {
-        const patch: Partial<Book> = {}
-        if (!coverUrl && found.coverUrl) patch.coverUrl = found.coverUrl
-        if (!description && found.description) patch.description = found.description
-        if (Object.keys(patch).length) onUpdate(id, patch, true)
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false))
-  },[id, title, author, coverUrl, description, onUpdate])
+    void lookup.then((found) => {
+      if (stale) return
+      setLoading(false)
+      const patch: Partial<Book> = {}
+      if (coverUrl === undefined && found.coverUrl) patch.coverUrl = found.coverUrl
+      if (!description && found.description) patch.description = found.description
+      if (Object.keys(patch).length) onUpdate(id, patch, true)
+    })
+    return () => {
+      stale = true
+    }
+  }, [id, title, author, coverUrl, description, onUpdate])
 
   const sameAuthor = useMemo(
     () =>

@@ -8,6 +8,14 @@
   to = "https://api.johndnovosel.com/api/:splat"
   status = 200
   force = true
+  # Name of the environment variable (set in Netlify, not here) that signs requests to the API.
+  signed = "NETLIFY_SIGNING_KEY"
+
+  # Per visitor: 100 requests a minute.
+  [redirects.rate_limit]
+    window_limit = 100
+    window_size = 60
+    aggregate_by = ["ip", "domain"]
 
 # SPA fallback: let React Router handle client-side routes (e.g. /books)
 # instead of Netlify returning 404 on a direct hit or hard refresh.

@@ -1,9 +1,11 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
 import { columns, migrate, pool } from './db.js'
 
 const PASSCODE = process.env.BOOKS_PASSCODE
 if (!PASSCODE) throw new Error('BOOKS_PASSCODE is not set')
+const SIGNING_KEY = process.env.NETLIFY_SIGNING_KEY
+if (!SIGNING_KEY) throw new Error('NETLIFY_SIGNING_KEY is not set')
 
 const MAX_BODY = 500_000
 const MAX_FAILURES = 20
@@ -23,16 +25,31 @@ class HttpError extends Error {
 
 const digest = (s) => createHash('sha256').update(s).digest()
 
+const same = (a, b) => timingSafeEqual(digest(a), digest(b))
+
+// Netlify signs every request it forwards with a short-lived HS256 token.
+function fromNetlify(req) {
+  const [head, body, signature] = (req.headers['x-nf-sign'] ?? '').split('.')
+  const expected = createHmac('sha256', SIGNING_KEY).update(`${head}.${body}`).digest('base64url')
+  if (!same(signature ?? '', expected)) return false
+  return JSON.parse(Buffer.from(body, 'base64url')).exp * 1000 > Date.now()
+}
+
+// The visitor's address. Anyone can send the Netlify header directly, so trust it only when signed.
+// Otherwise use the address that connected to Caddy.
+function visitor(req) {
+  const forwarded = fromNetlify(req) && req.headers['x-nf-client-connection-ip']
+  return forwarded || (req.headers['x-forwarded-for'] ?? req.socket.remoteAddress)
+}
+
 function authorize(req) {
-  // Caddy sets X-Forwarded-For to the address that connected to it.
-  const ip = req.headers['x-forwarded-for'] ?? req.socket.remoteAddress
-  const now = Date.now()
-  let entry = failures.get(ip)
-  if (!entry || now > entry.until) entry = { count: 0, until: now + WINDOW_MS }
-  if (entry.count >= MAX_FAILURES) throw new HttpError(429, 'Too many attempts')
-  if (!timingSafeEqual(digest(req.headers['x-passcode'] ?? ''), digest(PASSCODE))) {
-    entry.count += 1
-    failures.set(ip, entry)
+  const ip = visitor(req)
+  const count = failures.get(ip) ?? 0
+  if (count >= MAX_FAILURES) throw new HttpError(429, 'Too many attempts')
+  if (!same(req.headers['x-passcode'] ?? '', PASSCODE)) {
+    if (!count) setTimeout(() => failures.delete(ip), WINDOW_MS).unref()
+    failures.set(ip, count + 1)
+    console.warn('Wrong passcode from', ip)
     throw new HttpError(401, 'Unauthorized')
   }
 }

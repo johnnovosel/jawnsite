@@ -3,6 +3,8 @@ import pg from 'pg'
 
 // Connection settings come from the standard PG* environment variables.
 export const pool = new pg.Pool()
+// Without a listener, a dropped idle connection crashes the process.
+pool.on('error', console.error)
 
 // API field name -> column name.
 export const columns = {

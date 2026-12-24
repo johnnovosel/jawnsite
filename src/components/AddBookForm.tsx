@@ -10,7 +10,8 @@ interface BookFormProps {
   // When set, the form edits this book; otherwise it adds a new one.
   book?: Book
   onClose: () => void
-  onSubmit: (fields: BookFields) => void
+  // Gets every field for a new book, only the changed ones for an edit.
+  onSubmit: (fields: Partial<BookFields>) => void
   isDuplicate: (title: string, author: string, ignoreId?: number) => boolean
 }
 
@@ -38,6 +39,8 @@ function resizeImage(file: File, maxSide = 360): Promise<string> {
 
 export default function BookForm({ open, book, onClose, onSubmit, isDuplicate }: BookFormProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  // The book as it was when the form opened; `book` can change underneath it.
+  const opened = useRef<Book>(undefined)
   const [title, setTitle] = useState('')
   const [author, setAuthor] = useState('')
   const [description, setDescription] = useState('')
@@ -51,6 +54,7 @@ export default function BookForm({ open, book, onClose, onSubmit, isDuplicate }:
     const dialog = dialogRef.current
     if (!dialog) return
     if (open && !dialog.open) {
+      opened.current = book
       setTitle(book?.title ?? '')
       setAuthor(book?.author ?? '')
       setDescription(book?.description ?? '')
@@ -70,19 +74,25 @@ export default function BookForm({ open, book, onClose, onSubmit, isDuplicate }:
       setError('Title and author are required.')
       return
     }
-    if (isDuplicate(title, author, book?.id)) {
-      setError('That book is already in the list.')
-      return
-    }
-    onSubmit({
+    const before = opened.current
+    const fields: BookFields = {
       title: title.trim(),
       author: author.trim(),
       description: description.trim() || undefined,
       isLoaned,
       isRead,
       rating: rating || undefined,
-      coverUrl: coverUrl || undefined,
-    })
+      // '' records that the cover was removed, so it isn't looked up again.
+      coverUrl: coverUrl || (before?.coverUrl === undefined ? undefined : ''),
+    }
+    const changed: Partial<BookFields> = before
+      ? Object.fromEntries(Object.entries(fields).filter(([k, v]) => v !== before[k as keyof Book]))
+      : fields
+    if ((changed.title || changed.author) && isDuplicate(title, author, before?.id)) {
+      setError('That book is already in the list.')
+      return
+    }
+    if (Object.keys(changed).length) onSubmit(changed)
     onClose()
   }
 

@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import BookTable from '../components/BookTable'
 import BookDetail from '../components/BookDetail'
 import SearchBar from '../components/SearchBar'
-import BookForm from '../components/AddBookForm'
+import BookForm, { type BookFields } from '../components/AddBookForm'
 import PasscodeDialog from '../components/PasscodeDialog'
 import { useBooks, type SyncStatus } from '../hooks/useBooks'
 import styles from '../components/book.module.css'
@@ -143,8 +143,8 @@ export default function BooksPage() {
         book={editing ? selected : undefined}
         onClose={() => setFormOpen(false)}
         onSubmit={(fields) => {
-          if (editing && selected) updateBook(selected.id, fields)
-          else addBook(fields)
+          if (editing && selectedId) updateBook(selectedId, fields)
+          else addBook(fields as BookFields)
         }}
         isDuplicate={isDuplicate}
       />

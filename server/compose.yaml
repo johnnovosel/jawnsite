@@ -22,6 +22,7 @@ services:
       PGDATABASE: books
       PGPASSWORD: ${POSTGRES_PASSWORD:?}
       BOOKS_PASSCODE: ${BOOKS_PASSCODE:?}
+      NETLIFY_SIGNING_KEY: ${NETLIFY_SIGNING_KEY:?}
     depends_on:
       postgres:
         condition: service_healthy
