@@ -6,6 +6,8 @@ interface BookTableHeadProps {
   sortField: SortField
   sortOrder: SortOrder
   onSort: (field: SortField) => void
+  showRating: boolean
+  showStatus: boolean
 }
 
 export default function BookTableHead({
@@ -13,6 +15,8 @@ export default function BookTableHead({
   sortField,
   sortOrder,
   onSort,
+  showRating,
+  showStatus,
 }: BookTableHeadProps) {
   return (
     <thead>
@@ -43,8 +47,8 @@ export default function BookTableHead({
             </th>
           )
         })}
-        <th className={`${styles.statusCol} ${styles.ratingCol}`}>Rating</th>
-        <th className={styles.statusCol}>Status</th>
+        {showRating && <th className={`${styles.statusCol} ${styles.ratingCol}`}>Rating</th>}
+        {showStatus && <th className={styles.statusCol}>Status</th>}
       </tr>
     </thead>
   )

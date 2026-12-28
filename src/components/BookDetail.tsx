@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import Cover from './Cover'
 import Rating from './Rating'
+import { lookupOpenLibrary } from '../lib/openLibrary'
+import shared from './book.module.css'
 import styles from './bookDetail.module.css'
 import type { Book } from '../types/book'
 
@@ -16,35 +19,6 @@ interface BookDetailProps {
 // Lookup results for this session (found or not), so we only ask once per book.
 const lookups = new Map<number, Promise<Partial<Book>>>()
 
-const surname = (author: string) => author.trim().split(/\s+/).pop() ?? author
-const palette = ['#7d8f6c', '#b79a6b', '#9c6f5a', '#6f8795', '#a58a6e', '#8a7a9b']
-
-async function lookupOpenLibrary(book: Book): Promise<Partial<Book>> {
-  const q = new URLSearchParams({
-    title: book.title,
-    author: book.author,
-    limit: '1',
-    fields: 'key,cover_i',
-  })
-  const res = await fetch(`https://openlibrary.org/search.json?${q}`)
-  if (!res.ok) return {}
-  const hit = (await res.json()).docs?.[0] as { key?: string; cover_i?: number } | undefined
-  if (!hit) return {}
-
-  const found: Partial<Book> = {}
-  if (hit.cover_i) found.coverUrl = `https://covers.openlibrary.org/b/id/${hit.cover_i}-L.jpg`
-  if (hit.key) {
-    const work = await fetch(`https://openlibrary.org${hit.key}.json`)
-    if (work.ok) {
-      const d = (await work.json()).description as string | { value?: string } | undefined
-      const text = typeof d === 'string' ? d : d?.value
-      // Open Library descriptions often trail off into "----- Contains ..." notes.
-      if (text) found.description = text.split(/\r?\n-{3,}/)[0].trim()
-    }
-  }
-  return found
-}
-
 export default function BookDetail({
   book,
   books,
@@ -55,6 +29,17 @@ export default function BookDetail({
   onUpdate,
 }: BookDetailProps) {
   const [loading, setLoading] = useState(false)
+  const panelRef = useRef<HTMLElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const confirmRef = useRef<HTMLDialogElement>(null)
+  // shortcut: read on render, so a resize only applies on the next render; subscribe if that matters.
+  const isSheet = window.matchMedia('(max-width: 1100px)').matches
+
+  // Keyboard users would otherwise have to tab through every card to get here.
+  useEffect(() => {
+    panelRef.current?.focus({ preventScroll: true })
+    if (scrollRef.current) scrollRef.current.scrollTop = 0
+  }, [book.id])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -71,7 +56,10 @@ export default function BookDetail({
     if (coverUrl !== undefined && description) return
     let lookup = lookups.get(id)
     if (!lookup) {
-      lookup = lookupOpenLibrary({ id, title, author } as Book).catch(() => ({}))
+      lookup = lookupOpenLibrary({ title, author }).catch(() => {
+        lookups.delete(id) // A failed request can be retried.
+        return {}
+      })
       lookups.set(id, lookup)
     }
     let stale = false
@@ -97,59 +85,58 @@ export default function BookDetail({
     [books, book.id, book.author],
   )
 
-  const spine = palette[book.id % palette.length]
-
   return (
     <>
       <div className={styles.backdrop} onClick={onClose} aria-hidden="true" />
-      <aside className={styles.panel} aria-label={`Details for ${book.title}`}>
+      <aside
+        ref={panelRef}
+        className={styles.panel}
+        aria-label={`Details for ${book.title}`}
+        role={isSheet ? 'dialog' : undefined}
+        aria-modal={isSheet || undefined}
+        tabIndex={-1}
+      >
         <button type="button" className={styles.close} onClick={onClose} aria-label="Close details">
-          ×
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
         </button>
 
-        <div className={styles.scroll}>
+        <div ref={scrollRef} className={styles.scroll}>
           <div className={styles.hero}>
             <div className={styles.cover}>
-              {book.coverUrl ? (
-                <img src={book.coverUrl} alt={`Cover of ${book.title}`} />
-              ) : (
-                <div className={styles.placeholder} style={{ background: spine }}>
-                  <span>{book.title}</span>
-                  <small>{surname(book.author)}</small>
-                </div>
-              )}
+              <Cover book={book} />
             </div>
 
             <div className={styles.heading}>
               <h2 className={styles.title}>{book.title}</h2>
               <p className={styles.author}>by {book.author}</p>
-              <div className={styles.ratingRow}>
-                <Rating
-                  value={book.rating}
-                  size="lg"
-                  onChange={(n) => onUpdate(book.id, { rating: n || undefined })}
-                />
-                <span className={styles.ratingText}>{book.rating ? `${book.rating} / 5` : 'Not rated'}</span>
-              </div>
-              <div className={styles.badges}>
-                <button
-                  type="button"
-                  className={book.isRead ? styles.badgeRead : styles.badgeUnread}
-                  onClick={() => onUpdate(book.id, { isRead: !book.isRead })}
-                  title="Click to toggle"
-                >
-                  {book.isRead ? '✓ Read' : 'Unread'}
-                </button>
-                <button
-                  type="button"
-                  className={book.isLoaned ? styles.badgeLoaned : styles.badgeOwned}
-                  onClick={() => onUpdate(book.id, { isLoaned: !book.isLoaned })}
-                  title="Click to toggle"
-                >
-                  {book.isLoaned ? 'Loaned out' : 'On my shelf'}
-                </button>
-              </div>
+              <Rating
+                value={book.rating}
+                size="lg"
+                onChange={(n) => onUpdate(book.id, { rating: n || undefined })}
+              />
+              <p className={styles.ratingText}>{book.rating ? `${book.rating} / 5` : 'Not rated'}</p>
             </div>
+          </div>
+
+          <div className={styles.toggles}>
+            <label>
+              <input
+                type="checkbox"
+                checked={!!book.isRead}
+                onChange={(e) => onUpdate(book.id, { isRead: e.target.checked })}
+              />
+              I’ve read this
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={book.isLoaned}
+                onChange={(e) => onUpdate(book.id, { isLoaned: e.target.checked })}
+              />
+              On loan
+            </label>
           </div>
 
           <section className={styles.section}>
@@ -165,7 +152,9 @@ export default function BookDetail({
 
           {sameAuthor.length > 0 && (
             <section className={styles.section}>
-              <h3>More by {book.author}</h3>
+              <h3>
+                More by {book.author} ({sameAuthor.length})
+              </h3>
               <ul className={styles.more}>
                 {sameAuthor.map((b) => (
                   <li key={b.id}>
@@ -178,22 +167,52 @@ export default function BookDetail({
               </ul>
             </section>
           )}
-
-          <div className={styles.actions}>
-            <button type="button" className={styles.edit} onClick={onEdit}>
-              Edit
-            </button>
-            <button
-              type="button"
-              className={styles.delete}
-              onClick={() => {
-                if (window.confirm(`Remove "${book.title}" from your list?`)) onDelete()
-              }}
-            >
-              Delete
-            </button>
-          </div>
         </div>
+
+        <div className={styles.actions}>
+          <button type="button" className={shared.primaryButton} onClick={onEdit}>
+            Edit
+          </button>
+          <button
+            type="button"
+            className={styles.delete}
+            onClick={() => confirmRef.current?.showModal()}
+          >
+            Delete
+          </button>
+        </div>
+
+        <dialog ref={confirmRef} className={shared.dialog} aria-labelledby="delete-title">
+          <div className={shared.formContainer}>
+            <h2 id="delete-title" className={shared.formTitle}>
+              Delete this book?
+            </h2>
+            <p>
+              “{book.title}” will be removed from your catalogue on all devices. This can’t be
+              undone.
+            </p>
+            {/* Cancel comes first, so showModal() focuses it. */}
+            <div className={shared.buttonGroup}>
+              <button
+                type="button"
+                className={shared.secondaryButton}
+                onClick={() => confirmRef.current?.close()}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={`${shared.primaryButton} ${styles.confirmDelete}`}
+                onClick={() => {
+                  confirmRef.current?.close()
+                  onDelete()
+                }}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </dialog>
       </aside>
     </>
   )

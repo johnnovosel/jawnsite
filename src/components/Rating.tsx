@@ -1,5 +1,11 @@
 import styles from './rating.module.css'
 
+const star = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1L7.3 14 2.5 9.4l6.6-.9z" />
+  </svg>
+)
+
 interface RatingProps {
   value?: number
   onChange?: (value: number) => void
@@ -11,18 +17,16 @@ export default function Rating({ value = 0, onChange, size = 'sm' }: RatingProps
   return (
     <span
       className={`${styles.rating} ${size === 'lg' ? styles.lg : ''}`}
-      role={onChange ? 'radiogroup' : 'img'}
-      aria-label={value ? `Rated ${value} out of 5` : 'Not rated'}
+      role={onChange ? 'group' : 'img'}
+      aria-label={onChange ? 'Your rating' : value ? `Rated ${value} out of 5` : 'Not rated'}
     >
       {stars.map((n) => {
         const filled = n <= value
-        const glyph = filled ? '★' : '☆'
         return onChange ? (
           <button
             key={n}
             type="button"
-            role="radio"
-            aria-checked={n === value}
+            aria-pressed={n === value}
             aria-label={`${n} star${n > 1 ? 's' : ''}`}
             className={filled ? styles.starOn : styles.starOff}
             // Clicking the current rating clears it.
@@ -31,11 +35,11 @@ export default function Rating({ value = 0, onChange, size = 'sm' }: RatingProps
               onChange(n === value ? 0 : n)
             }}
           >
-            {glyph}
+            {star}
           </button>
         ) : (
           <span key={n} className={filled ? styles.starOn : styles.starOff} aria-hidden="true">
-            {glyph}
+            {star}
           </span>
         )
       })}

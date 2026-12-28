@@ -1,45 +1,178 @@
+/* The cover width for both rows and the green band behind the first. */
+.page {
+  container-type: inline-size;
+  --cover-w: 160px;
+  --cover-gap: 1.25rem;
+}
+
+/* Exactly 7 covers across the container. The gap equals the gutter, so no sliver of an 8th shows. */
+@media (min-width: 1000px) {
+  .page {
+    --cover-gap: 2rem;
+    --cover-w: calc((min(100cqw, 1280px) - 4rem - 6 * 2rem) / 7);
+  }
+}
+
 .hero {
-  text-align: center;
-  padding: 4rem 1rem;
+  padding-block: clamp(2.5rem, 7vw, 4.5rem) 2.5rem;
+  background: var(--accent);
+  color: #fff;
 }
 
 .title {
-  font-size: clamp(2rem, 6vw, 3.2rem);
   margin: 0 0 0.75rem;
-  color: var(--text);
+  font-size: clamp(2.25rem, 6vw, 4rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
 }
 
 .tagline {
-  color: var(--muted);
-  font-style: italic;
+  margin: 0 0 1.75rem;
   font-size: 1.15rem;
-  margin: 0 0 2rem;
 }
 
-.ctabutton {
-  display: inline-block;
-  padding: 0.85rem 2rem;
-  border-radius: 6px;
-  background: var(--accent);
-  border: 1px solid var(--accent-dark);
-  color: #fbf7ec;
-  font-weight: 600;
-  font-size: 1.05rem;
-  text-decoration: none;
-  box-shadow: var(--shadow);
-  transition: transform 0.15s, box-shadow 0.15s;
-}
-
-.ctabutton:hover {
-  transform: translateY(-2px);
+.form {
+  display: flex;
+  gap: 0.375rem;
+  max-width: 640px;
+  padding: 0.375rem;
+  background: var(--bg);
+  border-radius: 8px;
   box-shadow: var(--shadow-lg);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ctabutton {
-    transition: none;
-  }
-  .ctabutton:hover {
-    transform: none;
+.form input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.75rem;
+  font-size: 1.05rem;
+  color: var(--text);
+  border: none;
+  border-radius: 8px;
+  background: none;
+}
+
+.form button {
+  padding: 0.75rem 1.5rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.form button:hover {
+  background: var(--accent-dark);
+}
+
+/* Ring the whole search box, in white so it shows on the green. */
+.form:has(input:focus-visible) {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.form input:focus-visible {
+  outline: none;
+}
+
+/* The row straddles the hero's lower edge: green behind the heading and the top of the covers. */
+.recent {
+  --head: 2.75rem;
+  position: relative;
+  isolation: isolate;
+}
+
+.recent::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  /* head + row top padding + 45% of a 2:3 cover */
+  height: calc(var(--head) + 1rem + var(--cover-w) * 1.5 * 0.45);
+  background: var(--accent);
+}
+
+.recentHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  height: var(--head);
+  color: #fff;
+}
+
+.recentHead h2,
+.section h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.recentHead a {
+  color: #fff;
+  font-weight: 500;
+}
+
+.recentHead a:focus-visible {
+  outline-color: #fff;
+}
+
+.row {
+  display: flex;
+  gap: var(--cover-gap);
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 1rem var(--gutter);
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--gutter);
+}
+
+.row li {
+  flex: 0 0 var(--cover-w);
+  scroll-snap-align: start;
+}
+
+.section {
+  margin-block: 2.5rem;
+}
+
+.authors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  column-gap: 2rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.authors li {
+  border-bottom: 1px solid var(--border);
+}
+
+.authors a {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0.25rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.authors a:hover {
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.authorCount {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+  .page {
+    --cover-w: 130px;
   }
 }

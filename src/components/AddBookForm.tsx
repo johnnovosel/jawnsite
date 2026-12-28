@@ -9,6 +9,8 @@ interface BookFormProps {
   open: boolean
   // When set, the form edits this book; otherwise it adds a new one.
   book?: Book
+  // Prefills the title of a new book.
+  initialTitle?: string
   onClose: () => void
   // Gets every field for a new book, only the changed ones for an edit.
   onSubmit: (fields: Partial<BookFields>) => void
@@ -37,7 +39,14 @@ function resizeImage(file: File, maxSide = 360): Promise<string> {
   })
 }
 
-export default function BookForm({ open, book, onClose, onSubmit, isDuplicate }: BookFormProps) {
+export default function BookForm({
+  open,
+  book,
+  initialTitle,
+  onClose,
+  onSubmit,
+  isDuplicate,
+}: BookFormProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   // The book as it was when the form opened; `book` can change underneath it.
   const opened = useRef<Book>(undefined)
@@ -49,13 +58,14 @@ export default function BookForm({ open, book, onClose, onSubmit, isDuplicate }:
   const [rating, setRating] = useState(0)
   const [coverUrl, setCoverUrl] = useState('')
   const [error, setError] = useState('')
+  const [submitted, setSubmitted] = useState(false)
 
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
     if (open && !dialog.open) {
       opened.current = book
-      setTitle(book?.title ?? '')
+      setTitle(book?.title ?? initialTitle ?? '')
       setAuthor(book?.author ?? '')
       setDescription(book?.description ?? '')
       setIsLoaned(book?.isLoaned ?? false)
@@ -63,15 +73,18 @@ export default function BookForm({ open, book, onClose, onSubmit, isDuplicate }:
       setRating(book?.rating ?? 0)
       setCoverUrl(book?.coverUrl ?? '')
       setError('')
+      setSubmitted(false)
       dialog.showModal()
     }
     if (!open && dialog.open) dialog.close()
-  }, [open, book])
+  }, [open, book, initialTitle])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    setSubmitted(true)
     if (!title.trim() || !author.trim()) {
       setError('Title and author are required.')
+      document.getElementById(title.trim() ? 'book-author' : 'book-title')?.focus()
       return
     }
     const before = opened.current
@@ -109,14 +122,7 @@ export default function BookForm({ open, book, onClose, onSubmit, isDuplicate }:
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      className={styles.dialog}
-      onClose={onClose}
-      onClick={(e) => {
-        if (e.target === dialogRef.current) onClose()
-      }}
-    >
+    <dialog ref={dialogRef} className={styles.dialog} onClose={onClose}>
       <form className={styles.formContainer} onSubmit={handleSubmit}>
         <h2 className={styles.formTitle}>{book ? 'Edit book' : 'Add a book'}</h2>
 
@@ -127,6 +133,7 @@ export default function BookForm({ open, book, onClose, onSubmit, isDuplicate }:
             className={styles.formInput}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+            aria-invalid={submitted && !title.trim()}
             autoFocus
           />
         </div>
@@ -138,6 +145,7 @@ export default function BookForm({ open, book, onClose, onSubmit, isDuplicate }:
             className={styles.formInput}
             value={author}
             onChange={(e) => setAuthor(e.target.value)}
+            aria-invalid={submitted && !author.trim()}
           />
         </div>
 
@@ -164,7 +172,12 @@ export default function BookForm({ open, book, onClose, onSubmit, isDuplicate }:
             <div className={styles.coverActions}>
               <label className={styles.secondaryButton}>
                 {coverUrl ? 'Change' : 'Upload'}
-                <input type="file" accept="image/*" hidden onChange={handleFile} />
+                <input
+                  type="file"
+                  accept="image/*"
+                  className={styles.fileInput}
+                  onChange={handleFile}
+                />
               </label>
               {coverUrl && (
                 <button type="button" className={styles.secondaryButton} onClick={() => setCoverUrl('')}>
@@ -180,18 +193,19 @@ export default function BookForm({ open, book, onClose, onSubmit, isDuplicate }:
           <Rating value={rating} onChange={setRating} size="lg" />
         </div>
 
-        <label className={styles.checkRow}>
-          <input type="checkbox" checked={isRead} onChange={(e) => setIsRead(e.target.checked)} />
-          I've read this
-        </label>
-        <label className={styles.checkRow}>
-          <input type="checkbox" checked={isLoaned} onChange={(e) => setIsLoaned(e.target.checked)} />
-          Currently loaned out
-        </label>
-
-        {error && <p className={styles.formError} role="alert">{error}</p>}
+        <div className={styles.checks}>
+          <label className={styles.checkRow}>
+            <input type="checkbox" checked={isRead} onChange={(e) => setIsRead(e.target.checked)} />
+            I've read this
+          </label>
+          <label className={styles.checkRow}>
+            <input type="checkbox" checked={isLoaned} onChange={(e) => setIsLoaned(e.target.checked)} />
+            Currently loaned out
+          </label>
+        </div>
 
         <div className={styles.buttonGroup}>
+          {error && <p className={styles.formError} role="alert">{error}</p>}
           <button type="button" className={styles.secondaryButton} onClick={onClose}>
             Cancel
           </button>

@@ -1,9 +1,73 @@
+/* Page layout: list on the left, detail panel on the right */
+.split,
+.splitOpen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+  padding-bottom: 3rem;
+}
+
+.splitOpen {
+  grid-template-columns: minmax(0, 1fr) 400px;
+}
+
+/* Beside the open book there is only room for the search box on its own row. */
+.splitOpen .searchbar {
+  flex-basis: 100%;
+}
+
+.listCol {
+  min-width: 0;
+}
+
+.pageHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 1.75rem;
+}
+
+.pageHead h1 {
+  margin: 0;
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.pageHead button {
+  flex: none;
+}
+
+.count {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0.25rem 0 0;
+}
+
+.sync[data-status='offline'],
+.sync[data-status='error'] {
+  color: var(--danger);
+}
+
 /* Toolbar + search */
 .toolbar {
+  position: sticky;
+  top: var(--header-h);
+  z-index: 20;
   display: flex;
-  gap: 0.75rem;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+  padding-block: 0.75rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.controls {
+  display: contents;
 }
 
 .searchbar {
@@ -11,21 +75,18 @@
   position: relative;
 }
 
-.searchbar input[type='text'] {
+.searchbar input[type='search'] {
+  appearance: none;
+  display: block;
   width: 100%;
-  padding: 0.7rem 1rem 0.7rem 2.6rem;
+  height: var(--control-h);
+  padding: 0 0.6rem 0 2.6rem;
   font: inherit;
+  font-size: 16px;
   color: var(--text);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  box-shadow: var(--shadow);
-}
-
-.searchbar input[type='text']:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
 }
 
 .searchIcon {
@@ -41,53 +102,189 @@
   stroke-linecap: round;
 }
 
-.filterRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.9rem 0 0.75rem;
-}
-
-.count {
-  color: var(--muted);
-  font-size: 0.9rem;
-  margin: 0 0.25rem;
-}
-
 .segmented {
   display: inline-flex;
-  background: var(--hover);
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  height: var(--control-h);
+  background: var(--surface);
+  border-radius: 8px;
   padding: 3px;
 }
 
-.seg,
-.segActive {
+.segmented button {
+  display: inline-flex;
+  align-items: center;
   font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-  padding: 0.35rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 0.35rem 0.75rem;
   border: none;
-  border-radius: 999px;
+  border-radius: 8px;
   cursor: pointer;
   background: transparent;
   color: var(--muted);
 }
 
-.segActive {
-  background: var(--accent);
-  color: #fbf7ec;
+.segmented button[aria-pressed='true'] {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.viewIcon {
+  width: 1.1rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sortSelect {
+  appearance: none;
+  height: var(--control-h);
+  font-size: 0.9rem;
+  padding: 0 2rem 0 0.75rem;
+  color: var(--text);
+  background: var(--bg)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235a6862' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 0.6rem center / 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* A-Z jump */
+.letters {
+  display: flex;
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.letters button {
+  flex: 1;
+  min-width: 0;
+  height: 1.75rem;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.letters button:hover:enabled {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.letters button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* The strip scrolls on phones, which would clip an outer ring. */
+.letters button:focus-visible {
+  outline-offset: -2px;
+}
+
+.showing {
+  display: flex;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.textButton {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.empty {
+  text-align: center;
+  color: var(--muted);
+  padding: 3rem 1rem;
+}
+
+.empty h1,
+.empty h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+/* Loading skeleton */
+.skeleton span {
+  display: block;
+  height: 0.8rem;
+  margin-top: 0.5rem;
+  border-radius: 3px;
+  background: var(--surface);
+  animation: pulse 1.4s ease-in-out infinite alternate;
+}
+
+.skeleton span:first-child {
+  height: auto;
+  aspect-ratio: 2 / 3;
+  margin-top: 0;
+}
+
+.skeleton span:last-child {
+  width: 60%;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton span {
+    animation: none;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Grid */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 2rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* Table */
 .tableWrap {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  box-shadow: var(--shadow);
   overflow-x: auto;
 }
 
@@ -100,16 +297,13 @@
 .table td {
   padding: 0.75rem 1rem;
   text-align: left;
+  vertical-align: middle;
 }
 
 .table thead th {
-  background: var(--hover);
   font-weight: 600;
-  font-size: 0.85rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 0.875rem;
   color: var(--muted);
-  border-bottom: 2px solid var(--sand);
 }
 
 .thActive {
@@ -124,10 +318,9 @@
   align-items: center;
 }
 
+/* `all: unset` also removes the global focus ring. */
 .sortButton:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: 4px;
 }
 
 .sortArrow {
@@ -135,25 +328,42 @@
   opacity: 0.8;
 }
 
-.table tbody tr {
+.table tr {
   border-bottom: 1px solid var(--border);
-  transition: background 0.12s;
-}
-
-.table tbody tr:last-child {
-  border-bottom: none;
 }
 
 .table tbody tr:hover {
-  background: var(--hover);
+  background: var(--surface);
 }
 
-.loanedRow {
-  box-shadow: inset 3px 0 0 var(--loaned-text);
+.table tbody tr.selectedRow {
+  background: var(--accent-soft);
 }
 
-.ownedRow {
-  box-shadow: inset 3px 0 0 transparent;
+.clickRow {
+  cursor: pointer;
+}
+
+.titleCell {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.thumb {
+  flex: none;
+  width: 32px;
+}
+
+.rowTitle {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
 }
 
 .statusCol {
@@ -161,90 +371,101 @@
   white-space: nowrap;
 }
 
-.badgeLoaned,
-.badgeOwned,
-.badgeRead {
-  display: inline-block;
+.statusCol > span + span {
   margin-left: 0.3rem;
-  padding: 0.15rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-transform: none;
-  letter-spacing: 0;
 }
 
-.badgeLoaned {
-  background: var(--loaned-bg);
-  color: var(--loaned-text);
-}
-
-.badgeOwned,
-.badgeRead {
-  background: var(--owned-bg);
-  color: var(--owned-text);
-}
-
-.empty {
-  text-align: center !important;
-  color: var(--muted);
-  padding: 2rem 1rem !important;
+.table th.ratingCol,
+.table td.ratingCol {
+  text-align: center;
 }
 
 /* Buttons */
-.addBookButton,
 .primaryButton,
 .secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: var(--control-h);
+  padding-inline: 1rem;
   font: inherit;
+  font-size: 0.95rem;
   font-weight: 600;
-  padding: 0.65rem 1.2rem;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
   border: 1px solid transparent;
+  transition: background-color 0.15s;
 }
 
-.addBookButton,
+.primaryButton svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
 .primaryButton {
   background: var(--accent);
-  border-color: var(--accent-dark);
-  color: #fbf7ec;
+  color: #fff;
 }
 
-.addBookButton:hover,
 .primaryButton:hover {
-  filter: brightness(1.1);
+  background: var(--accent-dark);
 }
 
 .secondaryButton {
-  background: transparent;
+  position: relative;
+  background: var(--bg);
   color: var(--text);
-  border-color: var(--border);
+  border-color: var(--border-strong);
 }
 
 .secondaryButton:hover {
-  background: var(--hover);
+  background: var(--surface);
+}
+
+/* The focused file input is invisible, so ring its label instead. */
+.secondaryButton:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
 }
 
 /* Add-book dialog */
 .dialog {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 0;
   width: min(480px, calc(100vw - 2rem));
-  background: var(--card);
+  max-height: calc(100dvh - 2rem);
+  background: var(--bg);
   color: var(--text);
   box-shadow: var(--shadow-lg);
 }
 
 .dialog::backdrop {
-  background: rgba(60, 45, 30, 0.55);
+  background: rgb(16 32 26 / 0.55);
 }
 
 .formContainer {
-  padding: 1.5rem;
+  padding: 1.5rem 1.5rem 0;
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+
+.formContainer p {
+  margin: 0;
 }
 
 .formTitle {
@@ -265,17 +486,16 @@
 
 .formInput {
   font: inherit;
+  font-size: 16px;
   padding: 0.65rem 0.8rem;
   color: var(--text);
   background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
 }
 
-.formInput:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+.checkRow input {
+  accent-color: var(--accent);
 }
 
 .checkRow {
@@ -284,97 +504,119 @@
   gap: 0.5rem;
 }
 
+.formInput[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
 .formError {
+  flex-basis: 100%;
   margin: 0;
   color: var(--danger);
   font-size: 0.9rem;
 }
 
 .buttonGroup {
+  position: sticky;
+  bottom: 0;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.6rem;
+  margin-inline: -1.5rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 1100px) {
+  .splitOpen {
+    display: block;
+  }
 }
 
 @media (max-width: 600px) {
-  .table th,
-  .table td {
-    padding: 0.6rem 0.6rem;
-    font-size: 0.92rem;
+  /* Only the search box sticks; the controls scroll away. */
+  .toolbar {
+    display: contents;
   }
 
-  .addBookButton {
-    width: 100%;
+  .searchbar {
+    position: sticky;
+    top: var(--header-h);
+    z-index: 20;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 0.6rem var(--gutter);
+    background: var(--bg);
+  }
+
+  .searchIcon {
+    left: calc(var(--gutter) + 0.85rem);
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Sticks directly below the search box: its height plus its padding. */
+  .letters {
+    position: sticky;
+    top: calc(var(--header-h) + var(--control-h) + 1.2rem);
+    z-index: 20;
+    overflow-x: auto;
+    margin: -0.75rem calc(-1 * var(--gutter)) 1rem;
+    padding: 0.25rem var(--gutter);
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .letters button {
+    /* Wide enough that the last letter in view is cut off, showing there are more. */
+    flex: 0 0 44px;
+    height: var(--control-h);
+    font-size: 0.95rem;
+  }
+
+  /* Tall enough that even one result can scroll up to the search box. */
+  .searching {
+    min-height: 100vh;
+    scroll-margin-top: calc(var(--header-h) + var(--control-h) + 1.2rem);
+  }
+
+  .searching .grid {
+    display: block;
+  }
+
+  .segmented button {
+    padding-inline: 0.55rem;
+  }
+
+  /* Keeps two columns at 360px. */
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    column-gap: 1rem;
+  }
+
+  .table th,
+  .table td {
+    padding: 0.6rem;
+    font-size: 0.92rem;
   }
 
   .table th.ratingCol,
   .table td.ratingCol {
     display: none;
   }
-}
-
-@media (max-width: 860px) {
-  .splitOpen {
-    display: block;
-  }
-}
-
-/* Page layout: list on the left, detail panel slides in on the right */
-.split,
-.splitOpen {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
-  align-items: start;
-}
-
-.splitOpen {
-  grid-template-columns: minmax(0, 1fr) 430px;
-}
-
-.listCol {
-  min-width: 0;
-}
-
-.filterGroups {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.sync {
-  font-style: italic;
-}
-
-.sync[data-status='offline'],
-.sync[data-status='error'] {
-  color: var(--danger);
-}
-
-.clickRow {
-  cursor: pointer;
-}
-
-.clickRow:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.table tbody tr.selectedRow {
-  background: var(--accent-soft);
-}
-
-.titleCell {
-  font-weight: 600;
-}
-
-.dash {
-  color: var(--star-off);
-}
-
-.table th.ratingCol,
-.table td.ratingCol {
-  text-align: center;
 }
 
 .coverRow {
@@ -387,9 +629,9 @@
 .coverThumbEmpty {
   width: 64px;
   aspect-ratio: 2 / 3;
-  border-radius: 3px 6px 6px 3px;
+  border-radius: 3px;
   object-fit: cover;
-  background: var(--hover);
+  background: var(--surface);
   border: 1px solid var(--border);
 }
 
@@ -414,5 +656,7 @@ textarea.formInput {
 
 .dialog form {
   overflow-y: auto;
-  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem - 2px);
+  /* Keeps a focused field clear of the sticky buttons. */
+  scroll-padding-bottom: 5rem;
 }

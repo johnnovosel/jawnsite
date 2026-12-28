@@ -1,53 +1,78 @@
-/* Cozy bookshop palette: cream paper, sage green, sand and walnut. */
 :root {
-  --bg: #f1e9d6;
-  --surface: #4a3b2c;
-  --card: #fbf7ec;
-  --text: #43352a;
-  --muted: #7d6b58;
-  --border: #ded2b8;
-  --hover: #f1e8d2;
-  --accent: #7d8f6c;
-  --accent-dark: #5b6e4d;
-  --accent-2: #a8b595;
-  --accent-soft: rgba(125, 143, 108, 0.25);
-  --sand: #c9b48c;
-  --gold: #c2913f;
-  --star-off: #d6c8a8;
-  --loaned-bg: #f3dfc2;
-  --loaned-text: #8a5a22;
-  --owned-bg: #dfe8d2;
-  --owned-text: #4d6340;
-  --danger: #a4533f;
-  --shadow: 0 2px 8px rgba(90, 70, 45, 0.12);
-  --shadow-lg: 0 10px 30px rgba(90, 70, 45, 0.22);
-  --serif: Lora, Georgia, 'Times New Roman', serif;
+  --bg: #ffffff;
+  --surface: #f4f6f5;
+  --text: #14201b;
+  --muted: #5a6862;
+  --border: #dfe5e2;
+  --border-strong: #87938e;
+  --accent: #54755c;
+  --accent-dark: #3d5844;
+  --accent-soft: #edf3ec;
+  --gold: #b7791f;
+  --star-off: #87938e;
+  --loaned-bg: #fdf0dc;
+  --loaned-text: #8a4b08;
+  --danger: #b3261e;
+  --shadow: 0 1px 2px rgb(16 32 26 / 0.08), 0 4px 12px rgb(16 32 26 / 0.08);
+  --shadow-lg: 0 12px 40px rgb(16 32 26 / 0.18);
+  --sans: 'Schibsted Grotesk', system-ui, sans-serif;
+  --serif: 'Source Serif 4', Georgia, serif;
+  /* Sticky offset: the header's height, or 0 where it scrolls away. */
+  --header-h: 64px;
+  --control-h: 2.5rem;
   color-scheme: light;
+}
+
+@media (max-width: 600px) {
+  :root {
+    --header-h: 0px;
+    --control-h: 2.75rem;
+  }
 }
 
 * {
   box-sizing: border-box;
-  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
-  background-color: var(--bg);
-  background-image: radial-gradient(rgba(125, 100, 60, 0.07) 1px, transparent 1px);
-  background-size: 18px 18px;
+  background: var(--bg);
   color: var(--text);
-  font-family: var(--serif);
+  font-family: var(--sans);
   line-height: 1.55;
 }
 
 button,
 input,
+select,
 textarea {
   font-family: inherit;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * {
-    scroll-behavior: auto;
+/* The browser's own clear button is bright blue. */
+input[type='search']::-webkit-search-cancel-button {
+  appearance: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  cursor: pointer;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235a6862' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E");
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.container {
+  --gutter: clamp(1rem, 4vw, 2rem);
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
   }
 }

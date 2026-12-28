@@ -26,6 +26,43 @@ button.starOff {
   transition: transform 0.1s;
 }
 
+.rating svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.starOn svg {
+  fill: currentColor;
+}
+
+/* At least 32x40px per star, pulled left so the first star stays aligned. */
+.lg button {
+  padding: 0.4rem 0.2rem;
+}
+
+.lg:has(button) {
+  gap: 0;
+  margin-left: -0.2rem;
+}
+
+/* Preview: every star up to the hovered one. */
+@media (hover: hover) {
+  .rating button:hover,
+  .rating button:has(~ button:hover) {
+    color: var(--gold);
+  }
+
+  .rating button:hover svg,
+  .rating button:has(~ button:hover) svg {
+    fill: currentColor;
+  }
+}
+
 button.starOn:hover,
 button.starOff:hover {
   transform: scale(1.2);

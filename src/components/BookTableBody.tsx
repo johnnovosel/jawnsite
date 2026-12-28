@@ -1,3 +1,5 @@
+import { Badges } from './BookCard'
+import Cover from './Cover'
 import Rating from './Rating'
 import styles from './book.module.css'
 import type { Book, SortField } from '../types/book'
@@ -7,53 +9,59 @@ interface BookTableBodyProps {
   tableData: Book[]
   selectedId?: number
   onSelect: (id: number) => void
+  showRating: boolean
+  showStatus: boolean
 }
 
-export default function BookTableBody({ columns, tableData, selectedId, onSelect }: BookTableBodyProps) {
+export default function BookTableBody({
+  columns,
+  tableData,
+  selectedId,
+  onSelect,
+  showRating,
+  showStatus,
+}: BookTableBodyProps) {
   return (
     <tbody>
       {tableData.map((data) => {
-        const rowClass = [
-          data.isLoaned ? styles.loanedRow : styles.ownedRow,
-          styles.clickRow,
-          data.id === selectedId ? styles.selectedRow : '',
-        ].join(' ')
+        const rowClass = `${styles.clickRow} ${data.id === selectedId ? styles.selectedRow : ''}`
         return (
           <tr
             className={rowClass}
             key={data.id}
-            tabIndex={0}
-            aria-selected={data.id === selectedId}
+            data-book={data.id}
             onClick={() => onSelect(data.id)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                onSelect(data.id)
-              }
-            }}
           >
-            {columns.map(({ accessor }) => (
-              <td key={accessor} className={accessor === 'title' ? styles.titleCell : undefined}>
-                {data[accessor]}
+            {columns.map(({ accessor }) =>
+              accessor === 'title' ? (
+                <td key={accessor}>
+                  <div className={styles.titleCell}>
+                    <span className={styles.thumb}>
+                      <Cover book={data} />
+                    </span>
+                    {/* No onClick: the click bubbles to the row, keyboard included. */}
+                    <button type="button" className={styles.rowTitle} aria-pressed={data.id === selectedId}>
+                      {data.title}
+                    </button>
+                  </div>
+                </td>
+              ) : (
+                <td key={accessor}>{data[accessor]}</td>
+              ),
+            )}
+            {showRating && (
+              <td className={`${styles.statusCol} ${styles.ratingCol}`}>
+                {data.rating ? <Rating value={data.rating} /> : null}
               </td>
-            ))}
-            <td className={`${styles.statusCol} ${styles.ratingCol}`}>
-              {data.rating ? <Rating value={data.rating} /> : <span className={styles.dash}>—</span>}
-            </td>
-            <td className={styles.statusCol}>
-              {data.isRead && <span className={styles.badgeRead}>Read</span>}
-              {data.isLoaned && <span className={styles.badgeLoaned}>Loaned</span>}
-            </td>
+            )}
+            {showStatus && (
+              <td className={styles.statusCol}>
+                <Badges book={data} />
+              </td>
+            )}
           </tr>
         )
       })}
-      {tableData.length === 0 && (
-        <tr>
-          <td colSpan={columns.length + 2} className={styles.empty}>
-            No books match your search.
-          </td>
-        </tr>
-      )}
     </tbody>
   )
 }

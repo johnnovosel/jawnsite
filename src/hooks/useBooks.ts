@@ -56,6 +56,12 @@ async function send(
 
 const normalize = (s: string) => s.trim().toLowerCase()
 
+export interface Notice {
+  text: string
+  error?: boolean
+  bookId?: number
+}
+
 export function useBooks() {
   const [books, setBooks] = useState<Book[]>(loadCached)
   const [status, setStatus] = useState<SyncStatus>('loading')
@@ -65,6 +71,14 @@ export function useBooks() {
   // Books whose background save failed; retrying would loop with the reload after each save.
   const backgroundFailed = useRef(new Set<number>())
   const [passcodeRequest, setPasscodeRequest] = useState<PasscodeRequest | null>(null)
+
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const clearNotice = useCallback(() => setNotice(null), [])
+  // A later success must not hide a failure nobody has dismissed yet.
+  const announce = useCallback(
+    (next: Notice) => setNotice((prev) => (prev?.error ? prev : next)),
+    [],
+  )
 
   const askPasscode = useCallback(
     (error: string) =>
@@ -110,6 +124,11 @@ export function useBooks() {
     return () => window.removeEventListener('focus', onFocus)
   }, [load])
 
+  const reload = useCallback(() => {
+    setStatus('loading')
+    void load()
+  }, [load])
+
   // Run writes one at a time. On failure, tell the user and reload what was really saved.
   const save = useCallback(
     (write: () => Promise<void>) => {
@@ -124,7 +143,10 @@ export function useBooks() {
           if (!pending.current) await load()
         } catch (err) {
           pending.current -= 1
-          window.alert(`Your change was not saved. ${err instanceof Error ? err.message : ''}`)
+          setNotice({
+            text: `Your change was not saved. ${err instanceof Error ? err.message : ''}`,
+            error: true,
+          })
           await load()
           setStatus('error')
         }
@@ -150,12 +172,13 @@ export function useBooks() {
         const res = await send(askPasscode, 'POST', '', toApi(fields))
         const { id } = (await res.json()) as { id: number }
         setBooks((prev) => [...prev, { ...fields, id }])
+        announce({ text: `Added “${fields.title}”`, bookId: id })
       })
     },
-    [save, askPasscode],
+    [save, askPasscode, announce],
   )
 
-  // `background` changes (automatic cover lookups) never prompt or show an alert.
+  // `background` changes (automatic cover lookups) never prompt or show an error.
   const updateBook = useCallback(
     (id: number, patch: BookPatch, background = false) => {
       setBooks((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)))
@@ -173,14 +196,26 @@ export function useBooks() {
   )
 
   const removeBook = useCallback(
-    (id: number) => {
+    ({ id, title }: Book) => {
       setBooks((prev) => prev.filter((b) => b.id !== id))
       save(async () => {
         await send(askPasscode, 'DELETE', `/${id}`)
+        announce({ text: `Removed “${title}”` })
       })
     },
-    [save, askPasscode],
+    [save, askPasscode, announce],
   )
 
-  return { books, addBook, updateBook, removeBook, isDuplicate, status, passcodeRequest }
+  return {
+    books,
+    addBook,
+    updateBook,
+    removeBook,
+    isDuplicate,
+    status,
+    reload,
+    notice,
+    clearNotice,
+    passcodeRequest,
+  }
 }
