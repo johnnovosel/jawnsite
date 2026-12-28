@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { findCover } from '../lib/openLibrary'
+import { findCover, knownCover } from '../lib/openLibrary'
 import styles from './cover.module.css'
 import type { Book } from '../types/book'
 
@@ -12,9 +12,10 @@ export default function Cover({ book }: { book: Book }) {
   const ref = useRef<HTMLSpanElement>(null)
   const key = `${title}|${author}`
   const [found, setFound] = useState<{ key: string; id: number }>()
+  const known = knownCover(title, author)
 
   useEffect(() => {
-    if (coverUrl !== undefined) return
+    if (coverUrl !== undefined || known !== undefined) return
     let stale = false
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -34,11 +35,12 @@ export default function Cover({ book }: { book: Book }) {
       stale = true
       observer.disconnect()
     }
-  }, [title, author, coverUrl])
+  }, [title, author, coverUrl, known])
 
+  const coverId = known ?? (found?.key === key ? found.id : undefined)
   const image =
-    coverUrl === undefined && found?.key === key
-      ? `https://covers.openlibrary.org/b/id/${found.id}`
+    coverUrl === undefined && coverId
+      ? `https://covers.openlibrary.org/b/id/${coverId}`
       : undefined
   const src = coverUrl || (image && `${image}-M.jpg`)
 

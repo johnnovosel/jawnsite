@@ -10,6 +10,10 @@ Front page for all my projects, constantly a work in progress depending on what 
 
 Test the API with `npm ci && npm test` in `server/`.
 
+## Covers
+
+`src/lib/covers.json` holds the Open Library cover id of every book, so browsers do not have to search for them. Books missing from it are looked up in the browser instead, which is slower. After adding many books, run `node scripts/build-covers.mjs` and commit the file.
+
 ## Backups
 
 `backup.sh` keeps 14 days of dumps in `~/books/backups`. Run it nightly from `crontab -e` on the droplet:

@@ -1,3 +1,4 @@
+import shipped from './covers.json'
 import type { Book } from '../types/book'
 
 const COVERS_KEY = 'jawnsite:covers'
@@ -79,10 +80,14 @@ function search(title: string, author: string): Promise<Hit> {
   return result
 }
 
+// Cover id if it is already known: 0 when there is none, undefined when nobody has looked yet.
+export function knownCover(title: string, author: string): number | undefined {
+  const key = `${title}|${author}`
+  return covers[key] ?? (shipped as Record<string, number>)[key]
+}
+
 // Display-only: never written to the database.
 export async function findCover(title: string, author: string): Promise<number | undefined> {
-  const saved = covers[`${title}|${author}`]
-  if (typeof saved === 'number') return saved || undefined
   return (await search(title, author)).cover_i
 }
 
